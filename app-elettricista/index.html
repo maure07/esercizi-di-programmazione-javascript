@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente elettricista</title>
+<meta name="claude:search" content="Assistente per elettricisti con chat Claude: ricerca guasti passo-passo, procedure di installazione e cablaggio, normativa CEI 64-8 e DM 37/08, calcoli di sezione cavi e caduta di tensione, elenchi materiali. Si sceglie la modalità azionando gli interruttori di un quadro elettrico disegnato, poi si scrive o si allega una foto dell'impianto. Include un calcolatore di dimensionamento linee e lo storico degli interventi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1115);--ink:light-dark(#14181d,#e7eaee);--mut:light-dark(#59616b,#9ea7b1);
+--line:light-dark(#dde0e5,#2a3038);--soft:light-dark(#f3f4f6,#171b21);--panel:light-dark(#e4e6e9,#1c2128);
+--blue:light-dark(#1747b0,#86a8ff);--band:light-dark(#1747b0,#122f72);--ubg:light-dark(#e7edfb,#182650);
+--brown:light-dark(#7a4321,#d0935f);--yel:#f6c500;--warn:light-dark(#fff5c7,#332b05);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3,h4{font-family:'Barlow Semi Condensed',Barlow,sans-serif;line-height:1.05;margin:0}
+svg{flex:none}
+[hidden]{display:none!important}
+
+#app{display:flex;flex-direction:column;height:100%}
+.top{flex:none;display:flex;align-items:center;gap:10px;background:var(--band);color:#fff;padding:8px max(16px,env(safe-area-inset-left,0px));min-height:60px}
+.top h1{font-size:clamp(20px,3.4vw,26px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand{display:flex;align-items:center;gap:10px;flex:1}
+.top .tools{display:flex;gap:8px;align-items:center}
+.tb{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.tb:hover{background:rgba(255,255,255,.12)}
+.tb.pri{background:var(--yel);border-color:var(--yel);color:#14181d}
+.tb.pri:hover{background:#ffd633}
+#menuBtn{display:none;width:44px;padding:0;justify-content:center}
+claude-share{--claude-color:#fff}
+
+.body{flex:1;display:grid;grid-template-columns:270px minmax(0,1fr);min-height:0}
+aside{border-right:1px solid var(--line);background:var(--soft);display:flex;flex-direction:column;min-height:0}
+.sh{padding:16px 16px 8px}
+.sh h2{font-size:20px}
+#saveNote{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+#search{margin:0 16px 8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+#list{list-style:none;margin:0;padding:0 8px 16px;overflow:auto;flex:1}
+#list li{display:flex;align-items:stretch;border-radius:8px}
+#list li.on{background:var(--ubg)}
+#list .open{flex:1;text-align:left;border:0;background:none;padding:10px 8px;border-radius:8px}
+#list .open b{display:block;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#list .open span{font-size:13px;color:var(--mut)}
+#list .del{border:0;background:none;color:var(--mut);width:44px;border-radius:8px;font-size:13px;font-weight:600}
+#list .del:hover{color:var(--bad)}
+#list .del.ask{width:auto;padding:0 8px;color:var(--bad)}
+.empty{color:var(--mut);font-size:15px;padding:8px 10px}
+
+main{display:flex;flex-direction:column;min-height:0;position:relative}
+#scroll{flex:1;overflow:auto;overscroll-behavior:contain}
+.wrap{max-width:860px;margin:0 auto;padding:0 clamp(16px,3vw,28px)}
+
+/* quadro elettrico */
+#board{padding-top:clamp(16px,3vw,28px)}
+.lbl{font:600 15px/1.2 'Barlow Semi Condensed',sans-serif;color:var(--mut);margin:0 0 10px}
+.quadro{--u:52px;--mh:200px;background:var(--panel);border-radius:14px;padding:14px clamp(8px,2.5vw,22px);box-shadow:inset 0 0 0 1px var(--line),inset 0 -6px 0 rgba(0,0,0,.06)}
+.rail{display:flex;flex-wrap:wrap;justify-content:center;gap:0 3px;
+background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--mh)/2 - 15px),#8d939b calc(var(--mh)/2 - 15px) calc(var(--mh)/2 - 13px),#cfd3d8 calc(var(--mh)/2 - 13px) calc(var(--mh)/2 - 4px),#b3b8bf calc(var(--mh)/2 - 4px) calc(var(--mh)/2 + 13px),#80868e calc(var(--mh)/2 + 13px) calc(var(--mh)/2 + 15px),transparent calc(var(--mh)/2 + 15px) var(--mh))}
+.mod{--w:2;width:calc(var(--u)*var(--w));height:calc(var(--mh) - 20px);margin:10px 0;border:0;border-radius:5px;background:linear-gradient(180deg,#ffffff 0,#f1f1ee 55%,#e2e2de 100%);color:#1b1f24;box-shadow:inset 0 1px 0 #fff,0 0 0 1px rgba(0,0,0,.14),0 3px 6px rgba(0,0,0,.22);display:grid;grid-template-rows:auto 1fr auto;justify-items:center;align-items:center;padding:10px 6px 9px;position:relative;text-align:center}
+.mod:hover{background:linear-gradient(180deg,#ffffff 0,#f6f6f3 55%,#e8e8e4 100%)}
+.mod .pl{font:700 15px/1.05 'Barlow Semi Condensed',sans-serif;background:#fff;border:1px solid #cfd2d6;border-radius:3px;padding:5px 4px;width:100%;white-space:nowrap}
+.mod .lv{width:30px;height:66px;background:#262b31;border-radius:5px;position:relative;box-shadow:inset 0 3px 5px #000,0 1px 0 #fff}
+.mod .lv i{position:absolute;left:3px;right:3px;height:30px;bottom:3px;border-radius:4px;background:linear-gradient(180deg,#68707a,#3c424a);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);transition:bottom .16s ease}
+.mod[aria-pressed=true] .lv i{bottom:33px}
+.mod .sp{font:500 13px/1.15 Barlow,sans-serif;color:#4a5058}
+.mod .wn{position:absolute;top:50%;right:8px;width:10px;height:16px;margin-top:-8px;border-radius:2px;background:#2f9a4c;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.mod[aria-pressed=true] .wn{background:#d42a24}
+.mod .t{position:absolute;top:50%;left:9px;margin-top:-13px;width:26px;height:26px;border-radius:50%;background:var(--yel);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.25);font:700 14px/26px 'Barlow Semi Condensed',sans-serif;color:#14181d}
+.mod[aria-pressed=true]{box-shadow:inset 0 1px 0 #fff,0 0 0 2px var(--blue),0 3px 8px rgba(0,0,0,.28)}
+#chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+#chips button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:22px;padding:8px 14px;text-align:left;line-height:1.25}
+#chips button:hover{border-color:var(--blue);color:var(--blue)}
+details#plant{margin:14px 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#plant summary{min-height:44px;display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;font-weight:600;list-style:none}
+#plant summary::-webkit-details-marker{display:none}
+#plant summary::before{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+#plant[open] summary::before{transform:rotate(45deg)}
+#plantSum{font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px 12px;padding:4px 14px 14px}
+.pg label,.cf label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.pg select,.pg input,.cf input,.cf select{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg);font-size:16px;color:var(--ink);font-weight:400}
+
+/* compatto quando la chat è avviata */
+#board.compact{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#board.compact .lbl,#board.compact #chips{display:none}
+#board.compact .quadro{--mh:64px;padding:0 8px;border-radius:10px}
+#board.compact .rail{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}
+#board.compact .mod{width:auto;flex:none;height:46px;margin:9px 0;grid-template-rows:none;grid-auto-flow:column;gap:9px;padding:0 12px 0 10px}
+#board.compact .mod .pl{border:0;background:none;padding:0;width:auto;white-space:nowrap}
+#board.compact .mod .lv{width:14px;height:28px;border-radius:3px}
+#board.compact .mod .lv i{height:12px;left:2px;right:2px;bottom:2px;border-radius:2px}
+#board.compact .mod[aria-pressed=true] .lv i{bottom:14px}
+#board.compact .sp,#board.compact .t,#board.compact .wn{display:none}
+#board.compact details#plant{margin:8px 0 0}
+#board.compact #plant summary{min-height:36px;padding:4px 12px;font-size:15px}
+
+/* chat */
+#log{padding-top:18px;padding-bottom:24px;display:flex;flex-direction:column;gap:18px}
+.msg{max-width:100%}
+.msg.u{align-self:flex-end;max-width:min(85%,620px);background:var(--ubg);border-radius:14px 14px 4px 14px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u .ph{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+.msg.a{align-self:stretch}
+.who{display:flex;align-items:center;gap:8px;font:700 15px/1 'Barlow Semi Condensed',sans-serif;color:var(--blue);margin-bottom:6px}
+.who .st{font:500 14px Barlow,sans-serif;color:var(--mut)}
+.md{overflow-wrap:anywhere}
+.md>*{margin:0 0 10px}.md>*:last-child{margin-bottom:0}
+.md h3{font-size:21px;margin-top:16px}.md h4{font-size:18px;margin-top:12px}
+.md ol,.md ul{padding-left:24px}.md li{margin:3px 0}.md li ul{margin:4px 0}
+.md code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:.92em}
+.md pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px;font:14px/1.45 ui-monospace,Menlo,Consolas,monospace}
+.md pre code{border:0;background:none;padding:0;overflow-wrap:normal}
+.md table{border-collapse:collapse;font-size:15px;min-width:100%}
+.md th,.md td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.md th{font-weight:700;border-bottom:2px solid var(--ink)}
+.md blockquote{margin-left:0;padding-left:12px;border-left:3px solid var(--line);color:var(--mut)}
+.md hr{border:0;border-top:1px solid var(--line)}
+.md .warn{background:var(--warn);border-radius:8px;padding:12px 14px 10px;border-top:5px solid;border-image:repeating-linear-gradient(-45deg,var(--yel) 0 9px,#14181d 9px 18px) 5}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.acts button,.note button{min-height:36px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 12px;font-size:14px;font-weight:600;color:var(--mut)}
+.acts button:hover{color:var(--ink);border-color:var(--mut)}
+.cut{font-size:14px;color:var(--mut);margin-top:6px}
+.note{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:10px 14px;font-size:15px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.note.err{border-color:var(--bad)}
+.dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:bl 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+/* composer */
+.comp{flex:none;border-top:1px solid var(--line);background:var(--bg);padding:10px 0 max(10px,env(safe-area-inset-bottom,0px))}
+#thumbs{display:flex;gap:8px;flex-wrap:wrap}
+#thumbs:not(:empty){margin-bottom:8px}
+.th{position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:24px;padding:0}
+.row{display:flex;gap:8px;align-items:flex-end}
+#ta{flex:1;resize:none;min-height:48px;max-height:180px;border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--bg);font-size:16px;line-height:1.4}
+#ta:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,transparent)}
+.ib{width:48px;height:48px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;color:var(--ink)}
+.ib:hover{border-color:var(--mut)}
+#send{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0e1115)}
+#send.stop{background:var(--bad);border-color:var(--bad)}
+#send:disabled{opacity:.45;cursor:default}
+.sub{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--mut)}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;color:var(--ink);font-weight:500}
+.sw input{width:20px;height:20px;accent-color:var(--blue)}
+
+/* calcolatore */
+#calc{position:fixed;inset:0;z-index:20;display:none}
+#calc.open{display:block}
+#calc .bk{position:absolute;inset:0;background:rgba(10,14,20,.45)}
+#calc .pn{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);box-shadow:-8px 0 24px rgba(0,0,0,.25);display:flex;flex-direction:column}
+.ph2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;background:var(--band);color:#fff}
+.ph2 h2{font-size:24px}
+.cb{padding:16px;overflow:auto;flex:1}
+.cf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cf .full{grid-column:1/-1}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:var(--bg);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--blue);color:light-dark(#fff,#0e1115)}
+.res{margin-top:18px;border-radius:12px;background:var(--soft);border:1px solid var(--line);padding:16px}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.big div{background:var(--bg);border-radius:8px;padding:10px 4px;border:1px solid var(--line)}
+.big b{display:block;font:700 clamp(24px,7vw,32px)/1 'Barlow Semi Condensed',sans-serif;color:var(--ink)}
+.big span{font-size:13px;color:var(--mut)}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:4px 12px;margin-top:14px;font-size:15px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;text-align:right}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--line);margin:14px 0 4px;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--blue);border-radius:7px}
+.meter i.over{background:var(--bad)}
+.meter b{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink)}
+.ml{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}
+.verd{margin-top:12px;font-weight:600}
+.verd.ko{color:var(--bad)}
+.hyp{font-size:13px;color:var(--mut);margin-top:12px}
+.ask{margin-top:14px;width:100%;min-height:48px;border-radius:10px;border:0;background:var(--yel);color:#14181d;font-weight:700;font-size:16px}
+.ask:disabled{opacity:.5}
+
+@media (max-width:820px){
+ .body{grid-template-columns:minmax(0,1fr)}
+ aside{position:fixed;z-index:15;top:0;bottom:0;left:0;width:min(320px,86vw);transform:translateX(-105%);transition:transform .2s;box-shadow:8px 0 24px rgba(0,0,0,.25)}
+ aside.open{transform:none}
+ #menuBtn{display:inline-flex}
+ #scrim{position:fixed;inset:0;z-index:14;background:rgba(10,14,20,.45)}
+ .tb .lt{display:none}
+ .tb{padding:0 12px}
+}
+@media (max-width:520px){
+ .quadro{--u:46px;--mh:176px}
+ .mod .pl{font-size:13px;padding:4px 3px}
+ .brand svg{display:none}
+ .mod .lv{height:56px}.mod .lv i{height:25px}.mod[aria-pressed=true] .lv i{bottom:28px}
+ .top h1{font-size:19px}
+}
+@media (max-width:380px){.top h1{font-size:17px}.top{gap:6px}.top .tools{gap:6px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="top">
+  <button class="tb" id="menuBtn" aria-label="Interventi salvati" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <div class="brand">
+    <svg width="30" height="36" viewBox="0 0 30 36" aria-hidden="true"><rect x="1" y="1" width="28" height="34" rx="3" fill="#fff"/><rect x="9" y="8" width="12" height="20" rx="2" fill="#262b31"/><rect x="10.5" y="9.5" width="9" height="9" rx="1.5" fill="#f6c500"/><rect x="5" y="3.5" width="20" height="2.5" rx="1" fill="#1747b0"/></svg>
+    <h1>Assistente elettricista</h1>
+  </div>
+  <div class="tools">
+    <button class="tb" id="calcBtn" aria-label="Calcolatore linee"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="1" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 5h8M5.5 9.5h1M8.5 9.5h1M11.5 9.5h1M5.5 13h1M8.5 13h1M11.5 13h1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="lt">Calcoli</span></button>
+    <button class="tb pri" id="newBtn" aria-label="Nuovo intervento"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="lt">Nuovo intervento</span></button>
+    <claude-share></claude-share>
+  </div>
+</header>
+
+<div class="body">
+  <aside id="side" aria-label="Interventi">
+    <div class="sh"><h2>Interventi</h2><span id="saveNote">Caricamento…</span></div>
+    <input id="search" type="search" placeholder="Cerca negli interventi" aria-label="Cerca negli interventi">
+    <ul id="list"></ul>
+  </aside>
+
+  <main>
+    <div id="scroll">
+      <section id="board" class="wrap">
+        <p class="lbl">Aziona la modalità sul quadro</p>
+        <div class="quadro"><div class="rail" id="rail" role="group" aria-label="Modalità"></div></div>
+        <div id="chips"></div>
+        <details id="plant">
+          <summary>Dati impianto <span id="plantSum"></span></summary>
+          <div class="pg">
+            <label>Sistema di distribuzione<select id="p-sys"></select></label>
+            <label>Alimentazione<select id="p-feed"></select></label>
+            <label>Ambiente<select id="p-env"></select></label>
+            <label>Note<input id="p-note" maxlength="300" placeholder="es. impianto anni '80, quadro con 1 differenziale generale"></label>
+          </div>
+        </details>
+      </section>
+      <section id="log" class="wrap" aria-live="polite"></section>
+    </div>
+
+    <form class="comp" id="comp" autocomplete="off">
+      <div class="wrap">
+        <div id="thumbs"></div>
+        <div class="row">
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+          <button type="button" class="ib" id="photoBtn" aria-label="Allega foto" hidden><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h2.6l1.4-2h5l1.4 2h2.6A1.5 1.5 0 0 1 19 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 16.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="11" cy="11.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+          <textarea id="ta" rows="1" placeholder="Descrivi il lavoro o il guasto…" aria-label="Messaggio"></textarea>
+          <button type="submit" class="ib" id="send" aria-label="Invia"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="sub">
+          <label class="sw"><input type="checkbox" id="quick"> Risposta rapida</label>
+          <span>Le risposte non sostituiscono misure, verifiche e norme. Lavora fuori tensione.</span>
+        </div>
+      </div>
+    </form>
+  </main>
+</div>
+
+<div id="calc" aria-hidden="true">
+  <div class="bk" data-close></div>
+  <div class="pn" role="dialog" aria-modal="true" aria-labelledby="calcT">
+    <div class="ph2"><h2 id="calcT">Dimensiona una linea</h2><button class="tb" data-close aria-label="Chiudi">Chiudi</button></div>
+    <div class="cb">
+      <div class="cf">
+        <label>Potenza del carico (W)<input id="c-p" type="number" inputmode="decimal" min="1" step="any" value="3500"></label>
+        <label>Lunghezza linea (m)<input id="c-l" type="number" inputmode="decimal" min="1" step="any" value="15"></label>
+        <div class="full"><span class="lbl" style="display:block;margin:0 0 4px;font-size:14px">Sistema</span>
+          <div class="seg" id="c-sys"><button type="button" data-v="mono" aria-pressed="true">Monofase 230 V</button><button type="button" data-v="tri" aria-pressed="false">Trifase 400 V</button></div></div>
+        <label>cos φ<input id="c-cos" type="number" inputmode="decimal" min="0.1" max="1" step="0.01" value="0.95"></label>
+        <label>Caduta massima (%)<input id="c-max" type="number" inputmode="decimal" min="0.5" max="10" step="0.5" value="4"></label>
+        <label class="full">Sezione<select id="c-s"></select></label>
+      </div>
+      <div class="res" id="c-out" aria-live="polite"></div>
+      <button type="button" class="ask" id="c-ask">Chiedi a Claude di verificare</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const nf=(n,d=1)=>Number(n).toLocaleString('it-IT',{maximumFractionDigits:d});
+
+/* ---------- modalità ---------- */
+const MODES=[
+{id:'guasti',name:'Ricerca guasti',sp:'Diagnosi passo-passo',w:3,t:true,
+ rule:"Modalità RICERCA GUASTI. Lavora come in una diagnosi sul campo: 1) inquadra il sintomo (quando succede, cosa interviene, cosa è cambiato di recente); 2) elenca le cause probabili dalla più frequente alla più rara; 3) indica le verifiche nell'ordine più rapido e sicuro (ispezione visiva, prova del tasto T, esclusione dei circuiti uno alla volta, misura di isolamento a 500 V c.c. con carichi scollegati, continuità del conduttore di protezione, misure di tensione e di corrente con pinza amperometrica) con i valori attesi; 4) cosa fare in base all'esito. Chiedi l'esito delle misure e prosegui da lì, un passo alla volta.",
+ chips:["Il differenziale scatta a caso, anche di notte","Linea prese senza tensione con il magnetotermico armato","Le lampade LED restano debolmente accese da spente","Il magnetotermico scatta quando parte il forno","Leggera scossa toccando la carcassa della lavatrice"]},
+{id:'install',name:'Installazione',sp:'Collegamenti e schemi',w:2,
+ rule:"Modalità INSTALLAZIONE. Dai la procedura di collegamento passo-passo: morsetti, colori dei conduttori (marrone, nero o grigio per le fasi, blu per il neutro, giallo-verde per il PE), sezioni e protezioni tipiche. Quando aiuta, aggiungi uno schema testuale in un blocco di codice. Chiudi con le verifiche da fare prima di dare tensione e a lavoro finito.",
+ chips:["Deviatori e invertitore per comandare una luce da 3 punti","Cablare un relè passo-passo per le luci del corridoio","Quadro di un appartamento da 6 kW: quali protezioni?","Collegare una wallbox da 7,4 kW in garage","Linea dedicata per un piano a induzione monofase"]},
+{id:'norme',name:'Normativa',sp:'CEI 64-8, DM 37/08',w:2,
+ rule:"Modalità NORMATIVA. Per ogni requisito indica cosa prevede, il riferimento (norma, parte o sezione, articolo solo quando ne sei certo) e cosa significa in pratica in cantiere. Distingui l'obbligo di legge, la prescrizione di norma e la buona regola d'arte.",
+ chips:["Zone del bagno: cosa posso installare in ciascuna","Quando serve il progetto firmato da un professionista?","Cosa allegare alla dichiarazione di conformità","Livelli prestazionali CEI 64-8: dotazioni minime","Quadro di cantiere: requisiti principali"]},
+{id:'calcoli',name:'Calcoli',sp:'Sezioni e cadute',w:2,
+ rule:"Modalità CALCOLI. Mostra la formula, i dati usati con le unità e il risultato. Per correnti d'impiego, sezioni, interruttori e cadute di tensione usa gli strumenti di calcolo dell'app quando sono disponibili. Indica le verifiche che restano da fare (fattori di correzione per temperatura e raggruppamento, corrente di cortocircuito, coordinamento e selettività).",
+ chips:["Cavo e interruttore per un piano a induzione da 7 kW a 25 m","Caduta di tensione con 32 A su 6 mm² per 40 m in monofase","Corrente di una pompa trifase da 5,5 kW con cos φ 0,85","Forno da 3,5 kW a 12 m dal quadro: che linea faccio?"]},
+{id:'materiali',name:'Materiali',sp:'Elenchi e preventivi',w:2,
+ rule:"Modalità MATERIALI E PREVENTIVO. Prepara un elenco materiali in una tabella con le colonne Voce, Quantità, Unità, Note, raggruppato per categoria (quadro, cavi, tubazioni e scatole, frutti, accessori), poi una stima delle ore di lavoro. Indica prezzi solo se l'utente li fornisce.",
+ chips:["Rifacimento impianto di un bilocale di 50 m²","Materiale per un quadro di cantiere ASC","Punti luce e prese per una cucina nuova"]}
+];
+const MODE=id=>MODES.find(m=>m.id===id)||MODES[0];
+
+const BASE=`Sei l'assistente tecnico di un elettricista professionista che lavora in Italia. Rispondi in italiano, in modo pratico e diretto, come un collega esperto in cantiere.
+
+Riferimenti: CEI 64-8 (impianti utilizzatori in bassa tensione), DM 37/08 (abilitazione, progetto e dichiarazione di conformità), CEI 11-27 (lavori elettrici, figure PES, PAV, PEI), CEI EN 61439 (quadri), CEI 0-21 (connessione alla rete BT) e guide CEI. Cita norma e sezione quando ne sei sicuro; se non sei certo del numero di un articolo, dillo invece di inventarlo.
+
+Sicurezza prima di tutto: quando una procedura prevede di mettere le mani sull'impianto, ricorda in breve sezionamento, blocco e cartello, verifica di assenza tensione con strumento idoneo e DPI. Scrivi questi avvisi in un paragrafo che inizia con "Sicurezza:". Se i sintomi indicano un pericolo immediato (odore di bruciato, parti calde, scintille, scosse, acqua vicino a parti in tensione), di' per prima cosa di togliere tensione e mettere in sicurezza.
+
+Formato: risposte brevi e ordinate, in Markdown semplice. Procedure come elenco numerato, un'azione per punto. Valori attesi e misure sempre con le unità. Tabelle solo per confrontare valori. Niente premesse lunghe e niente ripetizioni della domanda. Se mancano dati essenziali, fai al massimo 2 o 3 domande mirate, oppure procedi dichiarando le ipotesi.`;
+
+const PL={sys:['Non indicato','TT','TN-S','TN-C-S','IT'],feed:['Non indicata','Monofase 230 V','Trifase 400 V'],env:['Non indicato','Abitazione','Ufficio o negozio','Industriale','Cantiere','Bagno o piscina','Esterno','Agricolo o zootecnico','Luogo con pericolo di esplosione']};
+
+/* ---------- calcoli ---------- */
+const SEZ=[1.5,2.5,4,6,10,16,25,35,50,70,95];
+const IZ={2:[17.5,24,32,41,57,76,101,125,151,192,232],3:[15.5,21,28,36,50,68,89,110,134,171,207]};
+const INS=[6,10,13,16,20,25,32,40,50,63,80,100,125];
+const RHO={cu:0.0225,al:0.036},XL=0.00008;
+const UV=s=>s==='tri'?400:230;
+const amp=(P,sys,cos)=>sys==='tri'?P/(Math.sqrt(3)*400*cos):P/(230*cos);
+function drop(I,L,S,sys,cos,mat){const k=sys==='tri'?Math.sqrt(3):2,sin=Math.sqrt(Math.max(0,1-cos*cos));const dv=k*L*I*(RHO[mat||'cu']/S*cos+XL*sin);return{dv,pct:dv/UV(sys)*100}}
+const HYP=n=>`Rame, isolamento PVC, posa B1 (tubo su parete), 30 °C, un solo circuito, ${n} conduttori caricati, resistività 0,0225 Ω·mm²/m. Valori indicativi: applica i fattori di correzione e verifica il cortocircuito.`;
+function dimLine({P,L,sys,cos,max,S}){
+  if(!(P>0)||!(L>0))throw new Error('Servono potenza e lunghezza maggiori di zero');
+  sys=sys==='tri'?'tri':'mono';if(!(cos>0&&cos<=1))cos=0.9;if(!(max>0))max=4;
+  const n=sys==='tri'?3:2,Ib=amp(P,sys,cos),In=INS.find(x=>x>=Ib)||null;
+  let k;
+  if(S){k=SEZ.indexOf(S);if(k<0)throw new Error('Sezione non in tabella: usa '+SEZ.join(', ')+' mm²')}
+  else k=In?SEZ.findIndex((s,j)=>IZ[n][j]>=In&&drop(Ib,L,s,sys,cos).pct<=max):-1;
+  const r={sistema:sys,tensione_V:UV(sys),cosfi:cos,caduta_max_pct:max,Ib_A:+Ib.toFixed(2),In_A:In,ipotesi:HYP(n)};
+  if(!In){r.esito='Corrente oltre 125 A: serve un dimensionamento dedicato.';return r}
+  if(k<0){r.esito='Nessuna sezione fino a 95 mm² rispetta portata e caduta: riduci la lunghezza, dividi il carico o passa in trifase.';return r}
+  const d=drop(Ib,L,SEZ[k],sys,cos);
+  Object.assign(r,{sezione_mm2:SEZ[k],Iz_A:IZ[n][k],caduta_V:+d.dv.toFixed(2),caduta_pct:+d.pct.toFixed(2),portata_ok:IZ[n][k]>=In,caduta_ok:d.pct<=max});
+  return r;
+}
+const TOOLS=[
+ {name:'dimensiona_linea',description:"Dimensiona una linea in rame (PVC, posa B1, 30 °C): da potenza, lunghezza e sistema calcola corrente d'impiego Ib, interruttore In consigliato, la sezione minima con portata Iz ≥ In e caduta entro il limite, oppure verifica una sezione data. Restituisce valori e ipotesi.",
+  inputSchema:{type:'object',properties:{potenza_w:{type:'number'},lunghezza_m:{type:'number',description:'lunghezza della linea, sola andata'},sistema:{type:'string',enum:['mono','tri']},cosfi:{type:'number'},caduta_max_pct:{type:'number',description:'default 4'},sezione_mm2:{type:'number',description:'opzionale, per verificare una sezione data'}},required:['potenza_w','lunghezza_m','sistema']},
+  execute:i=>{tool('Dimensionamento linea');return dimLine({P:+i.potenza_w,L:+i.lunghezza_m,sys:String(i.sistema),cos:+i.cosfi,max:+i.caduta_max_pct,S:+i.sezione_mm2||0})}},
+ {name:'caduta_tensione',description:"Calcola la caduta di tensione di una linea da corrente, lunghezza (sola andata), sezione, sistema mono 230 V o tri 400 V, cos φ e materiale (cu o al). Restituisce volt e percentuale.",
+  inputSchema:{type:'object',properties:{corrente_a:{type:'number'},lunghezza_m:{type:'number'},sezione_mm2:{type:'number'},sistema:{type:'string',enum:['mono','tri']},cosfi:{type:'number'},materiale:{type:'string',enum:['cu','al']}},required:['corrente_a','lunghezza_m','sezione_mm2','sistema']},
+  execute:i=>{tool('Caduta di tensione');const I=+i.corrente_a,L=+i.lunghezza_m,S=+i.sezione_mm2;if(!(I>0&&L>0&&S>0))throw new Error('Servono corrente, lunghezza e sezione maggiori di zero');const sys=i.sistema==='tri'?'tri':'mono',c=+i.cosfi>0&&+i.cosfi<=1?+i.cosfi:0.9,m=i.materiale==='al'?'al':'cu',d=drop(I,L,S,sys,c,m);return{caduta_V:+d.dv.toFixed(2),caduta_pct:+d.pct.toFixed(2),tensione_V:UV(sys),ipotesi:`Conduttore in ${m==='al'?'alluminio':'rame'} a temperatura di esercizio, reattanza 0,08 mΩ/m, cos φ ${c}.`}}}
+];
+
+/* ---------- stato ---------- */
+const st={chats:[],cur:null,db:null,uid:null,sample:null,lim:null,busy:false,ctl:null,imgs:[],err:null,bubble:null,off:false};
+const ls={get(k,d){try{const v=localStorage.getItem('ae.'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('ae.'+k,JSON.stringify(v))}catch{}}};
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function blank(mode){return{id:uid(),title:'',mode:mode||st.cur?.mode||'guasti',plant:ls.get('plant',{sys:PL.sys[0],feed:PL.feed[0],env:PL.env[0],note:''}),msgs:[],created:Date.now(),updated:Date.now()}}
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- markdown sicuro (solo DOM, niente innerHTML) ---------- */
+function inl(p,s){const re=/(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\*[^*\s][^*]*?\*)/g;let a=0,m;while((m=re.exec(s))){if(m.index>a)p.append(s.slice(a,m.index));const t=m[0];if(t[0]==='`')p.append(mk('code','',t.slice(1,-1)));else if(t[1]===t[0])p.append(mk('strong','',t.slice(2,-2)));else p.append(mk('em','',t.slice(1,-1)));a=m.index+t.length}if(a<s.length)p.append(s.slice(a))}
+const isList=l=>/^\s*([-*+•]|\d+[.)])\s+/.test(l);
+const isTbl=(a,b)=>/^\s*\|.*\|\s*$/.test(a)&&b!=null&&/^\s*\|?\s*:?-{3,}/.test(b);
+const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+const isWarn=s=>/^\W{0,3}(sicurezza|attenzione|pericolo)\b/i.test(s||'');
+function md(box,src){
+  box.replaceChildren();const L=src.replace(/\r/g,'').split('\n');let i=0;
+  while(i<L.length){const l=L[i];let m;
+    if(/^\s*```/.test(l)){const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;const pre=mk('pre');pre.append(mk('code','',b.join('\n')));box.append(pre);continue}
+    if(!l.trim()){i++;continue}
+    if((m=l.match(/^\s*(#{1,6})\s+(.*)$/))){const h=mk(m[1].length<=2?'h3':'h4');inl(h,m[2].replace(/\s#+\s*$/,''));box.append(h);i++;continue}
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)){box.append(mk('hr'));i++;continue}
+    if(isTbl(l,L[i+1])){const hd=cells(l);i+=2;const w=mk('div','scroll'),t=mk('table'),th=mk('thead'),tr=mk('tr'),tb=mk('tbody');hd.forEach(c=>{const x=mk('th');inl(x,c);tr.append(x)});th.append(tr);
+      while(i<L.length&&/^\s*\|/.test(L[i])){const r=cells(L[i++]),x=mk('tr');hd.forEach((_,k)=>{const d=mk('td');inl(d,r[k]||'');x.append(d)});tb.append(x)}
+      t.append(th,tb);w.append(t);box.append(w);continue}
+    if(isList(l)){const ord=/^\s*\d/.test(l),list=mk(ord?'ol':'ul');let li=null;
+      if(ord)list.start=+l.match(/\d+/)[0];
+      while(i<L.length&&(isList(L[i])||(li&&/^\s{2,}\S/.test(L[i])))){const x=L[i++],ind=x.match(/^\s*/)[0].length;
+        if(isList(x)&&(ind<2||!li)){li=mk('li');inl(li,x.replace(/^\s*([-*+•]|\d+[.)])\s+/,''));list.append(li)}
+        else if(isList(x)){let sub=li.lastElementChild;if(!sub||sub.tagName!=='UL'){sub=mk('ul');li.append(sub)}const s=mk('li');inl(s,x.replace(/^\s*([-*+•]|\d+[.)])\s+/,''));sub.append(s)}
+        else{li.append(mk('br'));inl(li,x.trim())}}
+      box.append(list);continue}
+    if(/^\s*>/.test(l)){const q=mk('blockquote'),b=[];while(i<L.length&&/^\s*>/.test(L[i]))b.push(L[i++].replace(/^\s*>\s?/,''));b.forEach((x,k)=>{if(k)q.append(mk('br'));inl(q,x)});if(isWarn(b[0])){q.className='warn'}box.append(q);continue}
+    const p=mk('p'),b=[];
+    while(i<L.length&&L[i].trim()&&!/^\s*(```|#{1,6}\s|>)/.test(L[i])&&!/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(L[i])&&!isList(L[i])&&!isTbl(L[i],L[i+1]))b.push(L[i++]);
+    if(!b.length){b.push(L[i++])}
+    b.forEach((x,k)=>{if(k)p.append(mk('br'));inl(p,x)});if(isWarn(b[0]))p.className='warn';box.append(p)}
+}
+
+/* ---------- quadro e modalità ---------- */
+$('#rail').innerHTML=MODES.map(m=>`<button type="button" class="mod" style="--w:${m.w}" data-m="${m.id}" aria-pressed="false"><span class="pl">${m.name}</span><span class="lv"><i></i></span><span class="sp">${m.sp}</span>${m.t?'<span class="t" aria-hidden="true">T</span>':''}<span class="wn" aria-hidden="true"></span></button>`).join('');
+for(const k of ['sys','feed','env'])$('#p-'+k).innerHTML=PL[k].map(v=>`<option>${v}</option>`).join('');
+
+function renderBoard(){
+  const c=st.cur,m=MODE(c.mode);
+  for(const b of document.querySelectorAll('.mod'))b.setAttribute('aria-pressed',String(b.dataset.m===c.mode));
+  $('#board').classList.toggle('compact',c.msgs.length>0);
+  const ch=$('#chips');ch.replaceChildren(...m.chips.map(t=>{const b=mk('button','',t);b.type='button';b.onclick=()=>{ta.value=t;grow();ta.focus();ta.setSelectionRange(t.length,t.length)};return b}));
+  const p=c.plant;$('#p-sys').value=p.sys;$('#p-feed').value=p.feed;$('#p-env').value=p.env;$('#p-note').value=p.note||'';
+  const parts=[p.sys,p.feed,p.env].filter(v=>!/^Non indicat/.test(v));
+  $('#plantSum').textContent=parts.length?'· '+parts.join(' · '):'· facoltativi';
+  ta.placeholder=c.mode==='guasti'?'Descrivi il guasto: cosa succede, quando, cosa interviene…':c.mode==='calcoli'?'Carico, potenza, lunghezza, sistema…':'Descrivi il lavoro…';
+}
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('.mod');if(!b)return;st.cur.mode=b.dataset.m;renderBoard();if(st.cur.msgs.length){st.cur.updated=Date.now();save(st.cur)}});
+let plantT;
+function plantChange(){const p=st.cur.plant;p.sys=$('#p-sys').value;p.feed=$('#p-feed').value;p.env=$('#p-env').value;p.note=$('#p-note').value.slice(0,300);ls.set('plant',p);renderBoard();if(st.cur.msgs.length){clearTimeout(plantT);plantT=setTimeout(()=>save(st.cur),800)}}
+for(const k of ['sys','feed','env'])$('#p-'+k).addEventListener('change',plantChange);
+$('#p-note').addEventListener('input',plantChange);
+
+/* ---------- chat ---------- */
+const ta=$('#ta'),log=$('#log'),sc=$('#scroll');
+function grow(){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,180)+'px'}
+ta.addEventListener('input',grow);
+ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#comp').requestSubmit()}});
+const nearBottom=()=>sc.scrollHeight-sc.scrollTop-sc.clientHeight<120;
+const toBottom=()=>{sc.scrollTop=sc.scrollHeight};
+
+function aBubble(text,{cut,status,idx}={}){
+  const w=mk('div','msg a'),who=mk('div','who','Claude');w.append(who);w._who=who;
+  if(status){const s=mk('span','st');s.append(status);who.append(s);w._st=s}
+  const box=mk('div','md');w.append(box);if(text)md(box,text);w._box=box;
+  if(cut)w.append(mk('div','cut','Risposta interrotta.'));
+  if(idx!=null&&text){const a=mk('div','acts'),cp=mk('button','','Copia');cp.type='button';cp.onclick=async()=>{try{await navigator.clipboard.writeText(text);cp.textContent='Copiato'}catch{cp.textContent='Copia non riuscita'}setTimeout(()=>cp.textContent='Copia',1600)};a.append(cp);w.append(a)}
+  return w;
+}
+function renderLog(){
+  const c=st.cur;log.replaceChildren();
+  if(!c.msgs.length&&st.off){log.append(noteEl('La chat con Claude si attiva quando apri questa app su claude.ai. Il calcolatore funziona comunque.'))}
+  c.msgs.forEach((m,i)=>{if(m.r==='u'){const u=mk('div','msg u',m.t);if(m.img)u.append(mk('span','ph',m.img===1?'Foto allegata':m.img+' foto allegate'));log.append(u)}else log.append(aBubble(m.t,{cut:m.cut,idx:i}))});
+  if(st.busy){st.bubble=aBubble('',{status:dots()});log.append(st.bubble)}
+  const last=c.msgs[c.msgs.length-1];
+  if(st.err&&!st.busy){const n=noteEl(st.err,true);if(last&&last.r==='u'&&st.errRetry){const b=mk('button','','Riprova');b.type='button';b.onclick=()=>send('',true);n.append(b)}log.append(n)}
+  renderBoard();
+}
+function dots(){const d=mk('span','dots');d.append(mk('i'),mk('i'),mk('i'));const s=mk('span');s.append('Sto ragionando ',d);return s}
+function noteEl(t,err){return mk('div','note'+(err?' err':''),t)}
+function tool(name){const b=st.bubble;if(!b)return;if(!b._st){b._st=mk('span','st');b._who.append(b._st)}b._st.replaceChildren('Calcolo in corso: '+name.toLowerCase()+' ',dots().lastChild)}
+
+function rules(c){
+  const p=c.plant;
+  return BASE+'\n\n'+MODE(c.mode).rule+`\n\nDati impianto indicati dall'elettricista (se un dato è "non indicato", non darlo per scontato): sistema ${p.sys}; alimentazione ${p.feed}; ambiente ${p.env}${p.note?'; note: '+p.note:''}.`+(st.lim?.tools?"\n\nStrumenti dell'app disponibili: dimensiona_linea e caduta_tensione. Usali per i numeri di dimensionamento e riporta i risultati con le ipotesi.":'');
+}
+function turns(c){
+  const out=[];let bytes=0;
+  for(let i=c.msgs.length-1;i>=0&&out.length<40;i--){const m=c.msgs[i];let t=m.t+(m.img&&m.r==='u'?`\n[${m.img===1?'Una foto allegata':m.img+' foto allegate'} a questo messaggio]`:'');bytes+=t.length*2;if(bytes>180000&&out.length)break;out.unshift({role:m.r==='u'?'user':'assistant',content:t})}
+  return out;
+}
+const ERR={not_granted:"Non hai autorizzato l'app a usare Claude. Ricarica la pagina per autorizzarla.",sampling_disabled:'Claude non è disponibile per questo account.',rate_limited:'Limite di richieste raggiunto. Riprova tra qualche minuto.',session_expired:'La sessione è scaduta: accedi di nuovo a Claude.',image_rejected:'Foto non accettata: usa un JPEG o PNG più leggero.',images_unavailable:'In questa vista non si possono inviare foto. Il testo funziona.',refused:'Claude non può rispondere a questa richiesta. Prova a riformularla.',prompt_too_large:'Conversazione troppo lunga: apri un nuovo intervento.',empty_completion:'Nessuna risposta. Prova a chiedere in modo più specifico.'};
+const FATAL=new Set(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed']);
+
+async function send(text,retry){
+  if(st.busy)return;const c=st.cur;
+  if(!st.sample){st.err=st.off?'La chat con Claude non è disponibile in questa vista.':'Collegamento a Claude in corso, riprova tra un attimo.';st.errRetry=false;renderLog();return}
+  const imgs=retry?[]:st.imgs.splice(0);
+  if(!retry){text=(text||'').trim();if(!text&&!imgs.length)return;const shown=text||'Guarda la foto e dimmi cosa vedi e cosa controllare.';
+    c.msgs.push({r:'u',t:shown,img:imgs.length||0});if(!c.title)c.title=shown.slice(0,80);ta.value='';grow();renderThumbs();upsert(c)}
+  st.busy=true;st.err=null;st.ctl=new AbortController();setSend();renderLog();toBottom();
+  const opts={cache:false,signal:st.ctl.signal,onText:({text})=>{const b=st.bubble;if(!b)return;const stick=nearBottom();if(b._st){b._st.remove();b._st=null}md(b._box,text);if(stick)toBottom()}};
+  if(imgs.length)opts.images=imgs.map(x=>x.f);
+  if($('#quick').checked)opts.modelTier='quick';
+  if(st.lim?.tools)opts.tools=TOOLS;
+  try{const r=await st.sample([{role:'user',content:rules(c)},...turns(c)],opts);c.msgs.push({r:'a',t:r.text,cut:r.truncated||undefined})}
+  catch(e){const code=e&&e.code;
+    if(code!=='refused'&&e&&e.text)c.msgs.push({r:'a',t:e.text,cut:true});
+    if(code!=='cancelled'){st.err=ERR[code]||'Collegamento interrotto. Riprova.';st.errRetry=!FATAL.has(code)&&!(e&&e.text)&&code!=='refused'}
+    if(FATAL.has(code)){st.sample=null;st.off=true}
+    if(code==='images_unavailable'||code==='image_rejected'){if(code==='images_unavailable')$('#photoBtn').hidden=true}}
+  finally{imgs.forEach(x=>URL.revokeObjectURL(x.u));st.busy=false;st.ctl=null;st.bubble=null;c.updated=Date.now();setSend();renderLog();upsert(c);save(c)}
+}
+function setSend(){const b=$('#send');b.classList.toggle('stop',st.busy);b.setAttribute('aria-label',st.busy?'Ferma':'Invia');
+  b.innerHTML=st.busy?'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="currentColor"/></svg>':'<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+$('#comp').addEventListener('submit',e=>{e.preventDefault();if(st.busy){st.ctl?.abort();return}send(ta.value)});
+
+/* ---------- foto ---------- */
+function addFiles(list){const max=st.lim?.images?.maxCount||4,ok=st.lim?.images?.mediaTypes||['image/jpeg','image/png','image/webp','image/gif'];
+  for(const f of list){if(st.imgs.length>=max)break;if(!ok.includes(f.type))continue;st.imgs.push({f,u:URL.createObjectURL(f)})}renderThumbs()}
+function renderThumbs(){$('#thumbs').replaceChildren(...st.imgs.map((x,i)=>{const d=mk('div','th'),im=mk('img');im.src=x.u;im.alt='Foto allegata';const b=mk('button','','×');b.type='button';b.setAttribute('aria-label','Togli foto');b.onclick=()=>{URL.revokeObjectURL(x.u);st.imgs.splice(i,1);renderThumbs()};d.append(im,b);return d}))}
+$('#photoBtn').onclick=()=>$('#file').click();
+$('#file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+ta.addEventListener('paste',e=>{if(!st.lim?.images)return;const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}});
+document.querySelector('main').addEventListener('dragover',e=>{if(st.lim?.images)e.preventDefault()});
+document.querySelector('main').addEventListener('drop',e=>{if(!st.lim?.images)return;e.preventDefault();addFiles(e.dataTransfer.files)});
+
+/* ---------- elenco interventi ---------- */
+function upsert(c){if(!c.msgs.length)return;const i=st.chats.findIndex(x=>x.id===c.id);const v=clone(c);if(i<0)st.chats.unshift(v);else st.chats[i]=v;st.chats.sort((a,b)=>b.updated-a.updated);renderList()}
+function renderList(){
+  const q=$('#search').value.trim().toLowerCase(),ul=$('#list');
+  const rows=st.chats.filter(c=>!q||(c.title||'').toLowerCase().includes(q)||c.msgs?.some(m=>m.t.toLowerCase().includes(q)));
+  if(!rows.length){ul.replaceChildren(mk('li','empty',q?'Nessun intervento trovato.':'Gli interventi compaiono qui dopo la prima domanda.'));return}
+  ul.replaceChildren(...rows.map(c=>{const li=mk('li',c.id===st.cur.id?'on':''),o=mk('button','open');o.type='button';o.append(mk('b','',c.title||'Senza titolo'),mk('span','',MODE(c.mode).name+' · '+new Date(c.updated).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})));
+    o.onclick=()=>{if(st.busy)return;openChat(c.id);side(false)};
+    const d=mk('button','del','Elimina');d.type='button';d.setAttribute('aria-label','Elimina intervento');
+    d.onclick=()=>{if(!d.classList.contains('ask')){d.classList.add('ask');d.textContent='Conferma';setTimeout(()=>{d.classList.remove('ask');d.textContent='Elimina'},3000);return}del(c.id)};
+    li.append(o,d);return li}));
+}
+$('#search').addEventListener('input',renderList);
+function openChat(id){const c=st.chats.find(x=>x.id===id);if(!c)return;st.cur=clone(c);st.err=null;renderLog();renderList();toBottom()}
+async function del(id){st.chats=st.chats.filter(x=>x.id!==id);if(st.cur.id===id&&!st.busy){st.cur=blank();renderLog()}renderList();
+  if(st.db&&st.uid){try{await st.db.collection('data/users/'+st.uid).doc(id).delete()}catch{saveNote('Eliminazione non riuscita: riprova.')}}}
+$('#newBtn').onclick=()=>{if(st.busy)st.ctl?.abort();st.cur=blank();st.err=null;st.imgs.forEach(x=>URL.revokeObjectURL(x.u));st.imgs=[];renderThumbs();renderLog();renderList();sc.scrollTop=0;side(false);ta.focus()};
+
+/* menu laterale su telefono */
+let scrim=null;
+function side(open){const a=$('#side');a.classList.toggle('open',open);$('#menuBtn').setAttribute('aria-expanded',String(open));
+  if(open&&!scrim){scrim=mk('div');scrim.id='scrim';scrim.onclick=()=>side(false);document.body.append(scrim)}if(!open&&scrim){scrim.remove();scrim=null}}
+$('#menuBtn').onclick=()=>side(!$('#side').classList.contains('open'));
+
+/* ---------- salvataggio ---------- */
+const saveNote=t=>{$('#saveNote').textContent=t};
+const queue=new Map();
+function pack(c){const b={title:c.title||'',mode:c.mode,plant:c.plant,msgs:c.msgs.map(m=>({r:m.r,t:m.t.slice(0,20000),...(m.img?{img:m.img}:{}),...(m.cut?{cut:true}:{})})),created:c.created,updated:c.updated};
+  while(JSON.stringify(b).length>200000&&b.msgs.length>2)b.msgs.shift();return b}
+function save(c){if(!st.db||!st.uid||!c.msgs.length)return;const body=pack(c);
+  const p=(queue.get(c.id)||Promise.resolve()).then(()=>st.db.collection('data/users/'+st.uid).doc(c.id).set(body)).catch(e=>{saveNote(e&&e.code==='quota_exceeded'?'Archivio pieno: elimina qualche intervento.':'Ultimo salvataggio non riuscito.')});
+  queue.set(c.id,p)}
+
+async function initDb(C){
+  const [db,user]=await Promise.all([C.use('db'),C.use('user')]);
+  if(!db||!user){saveNote('Non salvati: accedi a Claude per tenerli');return}
+  const id=await user.id();if(!id){saveNote('Non salvati in questa vista');return}
+  st.db=db;st.uid=id;saveNote('Caricamento…');
+  const t=setTimeout(()=>saveNote('Archivio non raggiungibile per ora'),10000);
+  db.collection('data/users/'+id).orderBy('updated','desc').limit(100).onSnapshot(s=>{
+    if(!s.metadata.fromCache){clearTimeout(t);saveNote('Salvati nel tuo account')}
+    const remote=s.docs.map(d=>({id:d.id,...clone(d.data())}));
+    const ids=new Set(remote.map(r=>r.id));
+    if(st.cur.msgs.length&&!ids.has(st.cur.id))remote.push(clone(st.cur));
+    st.chats=remote.filter(r=>Array.isArray(r.msgs)).sort((a,b)=>b.updated-a.updated);
+    const r=st.chats.find(x=>x.id===st.cur.id);
+    if(r&&!st.busy&&r.updated>st.cur.updated){st.cur=clone(r);renderLog()}
+    renderList();
+  },e=>{clearTimeout(t);saveNote('Archivio non disponibile')});
+}
+
+/* ---------- calcolatore ---------- */
+const csys=$('#c-sys');let calcSys=ls.get('calc',{}).sys||'mono';
+$('#c-s').innerHTML='<option value="0">Automatica (la minima che va bene)</option>'+SEZ.map(s=>`<option value="${s}">${String(s).replace('.',',')} mm²</option>`).join('');
+{const v=ls.get('calc',null);if(v){$('#c-p').value=v.p;$('#c-l').value=v.l;$('#c-cos').value=v.cos;$('#c-max').value=v.max;$('#c-s').value=v.s||'0'}}
+let lastCalc=null;
+function calc(){
+  for(const b of csys.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===calcSys));
+  const P=+$('#c-p').value,L=+$('#c-l').value,cos=+$('#c-cos').value,max=+$('#c-max').value,S=+$('#c-s').value;
+  ls.set('calc',{p:$('#c-p').value,l:$('#c-l').value,cos:$('#c-cos').value,max:$('#c-max').value,s:$('#c-s').value,sys:calcSys});
+  const out=$('#c-out');out.replaceChildren();lastCalc=null;
+  let r;try{r=dimLine({P,L,sys:calcSys,cos,max,S})}catch(e){out.append(mk('div','verd ko',e.message));$('#c-ask').disabled=true;return}
+  lastCalc={P,L,r};$('#c-ask').disabled=false;
+  const big=mk('div','big');
+  [[nf(r.Ib_A)+' A','Corrente Ib'],[r.In_A?r.In_A+' A':'—','Interruttore In'],[r.sezione_mm2?nf(r.sezione_mm2)+' mm²':'—','Sezione']].forEach(([v,l])=>{const d=mk('div');d.append(mk('b','',v),mk('span','',l));big.append(d)});
+  out.append(big);
+  if(r.sezione_mm2){
+    const over=r.caduta_pct>r.caduta_max_pct,scale=Math.max(r.caduta_max_pct*1.5,r.caduta_pct);
+    const mt=mk('div','meter'),bar=mk('i',over?'over':''),lim=mk('b');bar.style.width=Math.min(100,r.caduta_pct/scale*100)+'%';lim.style.left=(r.caduta_max_pct/scale*100)+'%';mt.append(bar,lim);
+    const ml=mk('div','ml');ml.append(mk('span','','Caduta '+nf(r.caduta_pct,2)+' %'),mk('span','','limite '+nf(r.caduta_max_pct)+' %'));
+    const kv=mk('dl','kv');[['Caduta di tensione',nf(r.caduta_V,2)+' V'],['Portata Iz (posa B1)',nf(r.Iz_A)+' A'],['Tensione',r.tensione_V+' V']].forEach(([a,b])=>kv.append(mk('dt','',a),mk('dd','',b)));
+    out.append(mt,ml,kv);
+    const ok=r.portata_ok&&r.caduta_ok;
+    out.append(mk('div','verd'+(ok?'':' ko'),ok?`Verificato: Ib ${nf(r.Ib_A)} A ≤ In ${r.In_A} A ≤ Iz ${nf(r.Iz_A)} A e caduta entro il limite.`:!r.portata_ok?`Sezione insufficiente: Iz ${nf(r.Iz_A)} A è minore di In ${r.In_A} A.`:'Caduta oltre il limite: aumenta la sezione.'));
+  }
+  if(r.esito)out.append(mk('div','verd ko',r.esito));
+  out.append(mk('p','hyp',r.ipotesi));
+}
+csys.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;calcSys=b.dataset.v;calc()});
+for(const id of ['c-p','c-l','c-cos','c-max','c-s'])$('#'+id).addEventListener('input',calc);
+function calcOpen(o){const c=$('#calc');c.classList.toggle('open',o);c.setAttribute('aria-hidden',String(!o));if(o){calc();$('#c-p').focus()}else $('#calcBtn').focus()}
+$('#calcBtn').onclick=()=>calcOpen(true);
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>calcOpen(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#calc').classList.contains('open'))calcOpen(false);else side(false)}});
+$('#c-ask').onclick=()=>{if(!lastCalc)return;const {P,L,r}=lastCalc;
+  const msg=`Verifica questo dimensionamento. Carico ${nf(P,0)} W, ${r.sistema==='tri'?'trifase 400 V':'monofase 230 V'}, cos φ ${nf(r.cosfi,2)}, linea lunga ${nf(L)} m. Il calcolatore dà: Ib ${nf(r.Ib_A)} A, interruttore ${r.In_A??'—'} A, sezione ${r.sezione_mm2?nf(r.sezione_mm2)+' mm²':'non trovata'}${r.caduta_pct!=null?`, caduta ${nf(r.caduta_pct,2)} %`:''}. Ipotesi: rame PVC, posa B1, 30 °C. Va bene? Cosa devo ancora verificare?`;
+  calcOpen(false);if(st.busy)return;if(st.cur.msgs.length){st.cur=blank('calcoli')}else st.cur.mode='calcoli';renderLog();renderList();send(msg)};
+
+/* ---------- avvio ---------- */
+function start(data){
+  st.cur=data&&data.cur&&Array.isArray(data.cur.msgs)?data.cur:blank('guasti');
+  if(data&&data.draft){ta.value=data.draft;grow()}
+  if(st.cur.msgs.length)upsert(st.cur);
+  setSend();renderLog();renderList();
+  const C=window.claude;
+  if(!C||!C.use){st.off=true;saveNote('Non salvati: apri l\'app su claude.ai');renderLog();return}
+  C.hot?.snapshot?.(()=>({cur:st.cur,draft:ta.value}));
+  C.use('sample').then(async s=>{
+    if(!s){st.off=true;renderLog();return}
+    st.sample=s;st.lim=await s.limits().catch(()=>null);
+    if(st.lim?.images){$('#photoBtn').hidden=false;$('#file').accept=st.lim.images.mediaTypes.join(',')}
+  });
+  initDb(C).catch(()=>saveNote('Archivio non disponibile'));
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
